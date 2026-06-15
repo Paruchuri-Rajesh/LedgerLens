@@ -1,0 +1,15 @@
+# --- Confidential source material (do NOT publish) ---
+UseCase.pdf
+
+# --- Python ---
+.venv/
+__pycache__/
+*.pyc
+.env
+
+# --- Generated runtime artifacts ---
+data/
+reports/*.csv
+reports/*.md
+
+# Keep docs/ (architecture diagram + project report PDF are deliverables).
