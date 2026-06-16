@@ -1,6 +1,13 @@
 # --- Confidential source material (do NOT publish) ---
 UseCase.pdf
 
+# --- Personal interview-prep materials (kept local, not published) ---
+generate_study_guide.py
+docs/LedgerLens_Interview_Study_Guide.pdf
+
+# --- OS / editor junk ---
+.DS_Store
+
 # --- Python ---
 .venv/
 __pycache__/
@@ -11,5 +18,6 @@ __pycache__/
 data/
 reports/*.csv
 reports/*.md
+reports/*.json
 
 # Keep docs/ (architecture diagram + project report PDF are deliverables).

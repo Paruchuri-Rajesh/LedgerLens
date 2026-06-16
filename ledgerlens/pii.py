@@ -44,10 +44,18 @@ def mask_name(first: str, last: str) -> str:
 # --- Free-text redaction --------------------------------------------------
 
 _EMAIL_RE = re.compile(r"[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}")
-_PHONE_RE = re.compile(r"(?:\+?\d[\d\-\.\s()]{7,}\d)")
+_PHONE_RE = re.compile(r"\+?\d[\d\-\.\s()]{7,}\d")
 _SSN_RE = re.compile(r"\b\d{3}-\d{2}-\d{4}\b")
 # 16/15-digit card-like sequences (allowing spaces/dashes).
 _CARD_RE = re.compile(r"\b(?:\d[ -]*?){15,16}\b")
+
+
+def _redact_phone(m: "re.Match") -> str:
+    # Only treat as a phone number if it actually has enough digits (>= 10).
+    # This avoids false-positives on ISO dates (e.g. 2026-06-05 = 8 digits) and
+    # money amounts, which would otherwise be mistaken for phone numbers.
+    digits = re.sub(r"\D", "", m.group(0))
+    return "[REDACTED_PHONE]" if len(digits) >= 10 else m.group(0)
 
 
 def redact(text: str) -> str:
@@ -57,5 +65,5 @@ def redact(text: str) -> str:
     text = _SSN_RE.sub("[REDACTED_SSN]", text)
     text = _CARD_RE.sub("[REDACTED_CARD]", text)
     text = _EMAIL_RE.sub("[REDACTED_EMAIL]", text)
-    text = _PHONE_RE.sub("[REDACTED_PHONE]", text)
+    text = _PHONE_RE.sub(_redact_phone, text)
     return text

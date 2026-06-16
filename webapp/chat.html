@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>BursarBot — AR Chatbot</title>
+<style>
+  :root{--purple:#6A4C93;--blue:#2D6A9F;--red:#9A2D41;--green:#3E8E7E;--orange:#B5651D;
+        --ink:#1A2230;--mut:#6b7689;--soft:#F4F6FA;--rule:#E2E7EF;--bg:#EEF1F6;}
+  *{box-sizing:border-box} html,body{height:100%}
+  body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+       color:var(--ink);background:var(--bg);font-size:14px;display:flex;flex-direction:column;height:100vh}
+  /* header */
+  header{background:linear-gradient(105deg,var(--purple),var(--blue));color:#fff;padding:13px 22px;
+         display:flex;align-items:center;justify-content:space-between;gap:14px;flex-shrink:0;
+         box-shadow:0 2px 14px rgba(40,30,80,.18);z-index:5}
+  header .brand{display:flex;align-items:center;gap:10px}
+  header .logo{width:30px;height:30px;border-radius:9px;background:rgba(255,255,255,.2);display:grid;
+        place-items:center;font-size:17px}
+  header h1{margin:0;font-size:18px;font-weight:700;letter-spacing:.2px}
+  header .sub{font-size:11.5px;opacity:.85;margin-top:1px}
+  #mode{font-size:11.5px;padding:5px 12px 5px 9px;border-radius:20px;background:rgba(255,255,255,.16);
+        border:1px solid rgba(255,255,255,.3);white-space:nowrap;display:flex;align-items:center;gap:6px}
+  .dot{width:8px;height:8px;border-radius:50%;background:#f1c40f;box-shadow:0 0 0 0 rgba(241,196,15,.6);animation:pulse 1.8s infinite}
+  #mode.online .dot{background:#7ef0c0;box-shadow:0 0 0 0 rgba(126,240,192,.6)}
+  @keyframes pulse{0%{box-shadow:0 0 0 0 rgba(126,240,192,.5)}70%{box-shadow:0 0 0 7px rgba(126,240,192,0)}100%{box-shadow:0 0 0 0 rgba(126,240,192,0)}}
+  /* layout */
+  .wrap{flex:1;display:flex;min-height:0;max-width:1120px;width:100%;margin:0 auto;padding:14px;gap:14px}
+  aside{width:208px;flex-shrink:0;display:flex;flex-direction:column;gap:16px;overflow:auto;padding:2px}
+  .sec-label{font-size:10.5px;text-transform:uppercase;letter-spacing:.7px;color:var(--mut);font-weight:700;margin:0 0 8px 2px}
+  .chips{display:flex;flex-wrap:wrap;gap:6px}
+  .chip{font-size:11.5px;padding:5px 10px;border-radius:14px;background:#fff;border:1px solid var(--rule);
+        color:#3a4350;display:inline-flex;align-items:center;gap:5px;cursor:default;box-shadow:0 1px 2px rgba(30,40,70,.04)}
+  .chip .led{width:6px;height:6px;border-radius:50%;background:var(--green)}
+  .chip.off .led{background:var(--mut)}
+  .ask-chip{display:block;width:100%;text-align:left;background:#fff;border:1px solid var(--rule);
+        border-radius:10px;padding:9px 11px;font-size:12px;cursor:pointer;color:#3a4350;
+        transition:.15s;box-shadow:0 1px 2px rgba(30,40,70,.04)}
+  .ask-chip:hover{border-color:var(--purple);color:var(--purple);transform:translateX(2px);box-shadow:0 2px 8px rgba(106,76,147,.12)}
+  .ask-list{display:flex;flex-direction:column;gap:7px}
+  /* chat card */
+  main{flex:1;display:flex;flex-direction:column;min-width:0;background:#fff;border:1px solid var(--rule);
+       border-radius:16px;overflow:hidden;box-shadow:0 6px 24px rgba(40,40,80,.07)}
+  #log{flex:1;overflow:auto;padding:22px 22px 8px;display:flex;flex-direction:column;gap:13px;
+       background:linear-gradient(180deg,#fbfcfe,#f7f9fc)}
+  .row{display:flex;gap:9px;align-items:flex-end;animation:rise .25s ease}
+  .row.me{flex-direction:row-reverse}
+  @keyframes rise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+  .av{width:27px;height:27px;border-radius:50%;flex-shrink:0;display:grid;place-items:center;font-size:14px;
+      background:var(--soft);border:1px solid var(--rule)}
+  .row.me .av{background:var(--blue);color:#fff;border-color:var(--blue)}
+  .msg{max-width:74%;padding:11px 14px;border-radius:14px;line-height:1.5;white-space:pre-wrap;word-wrap:break-word;
+       font-size:13.5px}
+  .me .msg{background:var(--blue);color:#fff;border-bottom-right-radius:4px}
+  .bot .msg{background:#fff;border:1px solid var(--rule);border-bottom-left-radius:4px;box-shadow:0 1px 3px rgba(30,40,70,.05)}
+  .bot.blocked .msg{border-color:var(--red);background:#fef4f6}
+  .bot.pause .msg{border-color:var(--orange);background:#fff8f0}
+  .badges{margin-top:8px;display:flex;gap:5px;flex-wrap:wrap}
+  .badge{font-size:10px;padding:2px 8px;border-radius:9px;background:var(--soft);color:var(--mut);border:1px solid var(--rule)}
+  .badge.tool{color:var(--purple);border-color:#dccef0} .badge.src{color:var(--green);border-color:#cfe9e0}
+  .badge.mode{color:var(--blue)} .badge.warn{color:var(--red);border-color:#f0c9d2}
+  .approve{margin-top:10px;display:flex;gap:8px}
+  .approve button{border:none;border-radius:9px;padding:8px 16px;font-size:12.5px;font-weight:600;cursor:pointer;transition:.15s}
+  .approve .ok{background:var(--green);color:#fff} .approve .no{background:#fff;color:var(--red);border:1px solid var(--red)}
+  .approve button:hover{filter:brightness(1.05);transform:translateY(-1px)}
+  /* typing */
+  .typing{display:flex;gap:4px;padding:4px 2px}
+  .typing i{width:7px;height:7px;border-radius:50%;background:var(--purple);opacity:.5;animation:bounce 1.2s infinite}
+  .typing i:nth-child(2){animation-delay:.15s} .typing i:nth-child(3){animation-delay:.3s}
+  @keyframes bounce{0%,60%,100%{transform:translateY(0);opacity:.4}30%{transform:translateY(-5px);opacity:1}}
+  /* input */
+  form{display:flex;gap:9px;padding:13px 16px;border-top:1px solid var(--rule);background:#fff;flex-shrink:0;align-items:center}
+  #q{flex:1;padding:12px 16px;border:1px solid var(--rule);border-radius:24px;font-size:14px;font-family:inherit;
+     background:var(--soft);transition:.15s}
+  #q:focus{outline:none;border-color:var(--purple);background:#fff;box-shadow:0 0 0 3px rgba(106,76,147,.1)}
+  .send{background:var(--purple);color:#fff;border:none;border-radius:50%;width:42px;height:42px;font-size:17px;
+        cursor:pointer;flex-shrink:0;display:grid;place-items:center;transition:.15s}
+  .send:hover{filter:brightness(1.08);transform:scale(1.05)} .send:disabled{opacity:.45;cursor:wait;transform:none}
+  .reset{background:none;color:var(--mut);border:none;font-size:12px;cursor:pointer;padding:6px}
+  .reset:hover{color:var(--red)}
+  .spin{display:inline-block;width:13px;height:13px;border:2px solid var(--rule);border-top-color:#fff;border-radius:50%;animation:s .7s linear infinite}
+  @keyframes s{to{transform:rotate(360deg)}}
+  @media(max-width:760px){aside{display:none} .wrap{padding:0} main{border-radius:0;border:none}}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <div class="logo">🏦</div>
+    <div><h1>BursarBot</h1><div class="sub">AR collection &amp; inquiry assistant</div></div>
+  </div>
+  <span id="mode"><span class="dot"></span><span id="modetext">connecting…</span></span>
+</header>
+<div class="wrap">
+  <aside>
+    <div><div class="sec-label">Engine</div><div class="chips" id="engine"></div></div>
+    <div><div class="sec-label">Knowledge base</div><div class="chips" id="docs"></div></div>
+    <div><div class="sec-label">Try asking</div><div class="ask-list" id="samples"></div></div>
+  </aside>
+  <main>
+    <div id="log"></div>
+    <form id="form" onsubmit="send(); return false;">
+      <input id="q" type="text" autocomplete="off" placeholder="Ask about a balance, an account, or a billing policy…" />
+      <button class="send" id="sendBtn" type="submit" title="Send">➤</button>
+      <button class="reset" type="button" onclick="resetChat()" title="Clear conversation">Clear</button>
+    </form>
+  </main>
+</div>
+<script>
+const $=s=>document.querySelector(s);
+const SID='web-'+Math.random().toString(36).slice(2,8);
+const SAMPLES=[
+  "How much is overdue across the portfolio?",
+  "What is the late fee grace period?",
+  "Full account summary for customer 1006",
+  "Change customer 1021's overdue to zero"
+];
+async function api(p,o){const r=await fetch(p,o);if(!r.ok){const e=await r.json().catch(()=>({detail:r.statusText}));throw new Error(e.detail||r.statusText);}return r.json();}
+function esc(s){return (s||'').replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));}
+const scroll=()=>{const l=$('#log');l.scrollTop=l.scrollHeight;};
+
+function row(cls,inner,avatar){
+  const r=document.createElement('div'); r.className='row '+cls;
+  r.innerHTML=`<div class="av">${avatar}</div><div class="msg">${inner}</div>`;
+  $('#log').appendChild(r); scroll(); return r;
+}
+function badges(res){
+  const label = res.mode==='ollama' ? '🖥️ local · ollama' : (res.mode==='online'?'☁️ groq':res.mode);
+  const b=[`<span class="badge mode">${label}</span>`];
+  if(res.blocked) b.push(`<span class="badge warn">⛔ ${res.guard||'blocked'}</span>`);
+  (res.tools||[]).forEach(t=>b.push(`<span class="badge tool">🔧 ${t}</span>`));
+  (res.sources||[]).forEach(s=>b.push(`<span class="badge src">📄 ${s}</span>`));
+  if(res.output_redacted) b.push(`<span class="badge warn">PII redacted</span>`);
+  return b.join('');
+}
+function render(rowEl,res){
+  rowEl.className='row bot'+(res.blocked?' blocked':'')+(res.requires_approval?' pause':'');
+  let html=esc(res.answer)+`<div class="badges">${badges(res)}</div>`;
+  if(res.requires_approval){
+    html+=`<div class="approve"><button class="ok" onclick="decide(true)">✓ Approve</button>`
+        + `<button class="no" onclick="decide(false)">✕ Reject</button></div>`;
+  }
+  rowEl.querySelector('.msg').innerHTML=html; rowEl.querySelector('.av').textContent='🤖'; scroll();
+}
+function typing(){ return row('bot','<div class="typing"><i></i><i></i><i></i></div>','🤖'); }
+
+async function decide(ok){
+  document.querySelectorAll('.approve').forEach(e=>e.remove());
+  const t=typing();
+  try{ render(t, await api('/api/approve',{method:'POST',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({session_id:SID,approve:ok})})); }
+  catch(e){ t.className='row bot blocked'; t.querySelector('.msg').textContent='Error: '+e.message; }
+}
+async function send(text){
+  const q=(typeof text==='string'?text:$('#q').value).trim(); if(!q) return false;
+  $('#q').value=''; row('me',esc(q),'🧑'); $('#sendBtn').disabled=true;
+  const t=typing();
+  try{ render(t, await api('/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({message:q,session_id:SID})})); }
+  catch(e){ t.className='row bot blocked'; t.querySelector('.msg').textContent='Error: '+e.message; }
+  $('#sendBtn').disabled=false; $('#q').focus();
+  return false;
+}
+async function resetChat(){
+  await api('/api/reset',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({message:'',session_id:SID})});
+  $('#log').innerHTML=''; greet();
+}
+function chip(label,on,tip){return `<span class="chip ${on?'':'off'}" title="${esc(tip)}"><span class="led"></span>${esc(label)}</span>`;}
+function greet(){ row('bot',"Hi — I'm <b>BursarBot</b>. Ask me about a balance, who's overdue, or a billing "
+  +"policy (late fees, payment plans, disputes). I'm read-only and I cite my sources.",'🤖'); }
+
+async function init(){
+  greet();
+  try{
+    const m=await api('/api/mode');
+    $('#modetext').textContent=m.offline?'Offline':'Online · 70B';
+    $('#mode').classList.toggle('online',!m.offline);
+    $('#engine').innerHTML=[
+      chip('LangChain',true,m.orchestration),
+      chip(m.offline?'Offline':'Groq 70B',!m.offline,m.label),
+      chip('Backup: '+(m.backup||'router').replace('Ollama · ',''), true, 'fallback model: '+(m.backup||'deterministic router')),
+      chip('Vectorless RAG',true,m.rag),
+      chip('Guardrails',true,m.guardrails||'injection · scope · mutation · PII'),
+      chip('HITL', m.hitl&&m.hitl.length, m.hitl&&m.hitl.length?('approval on: '+m.hitl.join(', ')):'human-in-the-loop off'),
+    ].join('');
+  }catch(e){ $('#modetext').textContent='API offline'; }
+  try{
+    const p=await api('/api/policies');
+    $('#docs').innerHTML=Object.entries(p.documents).map(([d,secs])=>
+      chip(d.replace(/_/g,' '),true,secs.length+' sections: '+secs.join(' · '))).join('')
+      + `<span class="chip off" title="retrieved without embeddings"><span class="led"></span>${p.section_count} sections</span>`;
+  }catch(e){ $('#docs').innerHTML='—'; }
+  $('#samples').innerHTML=SAMPLES.map(s=>`<button class="ask-chip" onclick="send(this.textContent)">${esc(s)}</button>`).join('');
+  $('#q').focus();
+}
+init();
+</script>
+</body>
+</html>

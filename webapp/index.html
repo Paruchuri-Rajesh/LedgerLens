@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>LedgerLens — AR Collection & Inquiry</title>
+<style>
+  :root{--purple:#6A4C93;--purple2:#7e5bb0;--blue:#2D6A9F;--red:#9A2D41;--green:#3E8E7E;
+        --orange:#B5651D;--ink:#1A2230;--mut:#6b7689;--soft:#F4F6FA;--rule:#E2E7EF;
+        --bg:#EEF1F6;--card:#FFFFFF;}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+       color:var(--ink);background:var(--bg);font-size:14px;line-height:1.45}
+  /* header */
+  header{background:linear-gradient(105deg,var(--purple),var(--blue));color:#fff;padding:15px 26px;
+         display:flex;align-items:center;justify-content:space-between;gap:16px;box-shadow:0 3px 16px rgba(40,30,80,.18)}
+  header .brand{display:flex;align-items:center;gap:12px}
+  header .logo{width:34px;height:34px;border-radius:10px;background:rgba(255,255,255,.2);display:grid;place-items:center;font-size:19px}
+  header h1{margin:0;font-size:21px;font-weight:700;letter-spacing:.2px}
+  header .sub{font-size:12px;opacity:.85;margin-top:1px}
+  #mode{font-size:12px;padding:6px 13px 6px 10px;border-radius:20px;background:rgba(255,255,255,.16);
+        border:1px solid rgba(255,255,255,.3);white-space:nowrap;display:flex;align-items:center;gap:7px}
+  #mode.online{background:rgba(62,142,126,.4)}
+  .dot{width:8px;height:8px;border-radius:50%;background:#f1c40f;animation:pulse 1.8s infinite}
+  #mode.online .dot{background:#7ef0c0}
+  @keyframes pulse{0%{box-shadow:0 0 0 0 rgba(126,240,192,.5)}70%{box-shadow:0 0 0 7px rgba(126,240,192,0)}100%{box-shadow:0 0 0 0 rgba(126,240,192,0)}}
+  /* nav */
+  nav{display:flex;gap:6px;justify-content:center;background:var(--card);padding:10px 16px;
+      border-bottom:1px solid var(--rule);position:sticky;top:0;z-index:10;flex-wrap:wrap;box-shadow:0 1px 4px rgba(30,40,70,.04)}
+  nav button{appearance:none;border:1px solid transparent;background:none;padding:8px 16px;font-size:13.5px;
+             color:var(--mut);cursor:pointer;border-radius:20px;font-weight:600;transition:.15s}
+  nav button:hover{color:var(--purple);background:var(--soft)}
+  nav button.active{color:#fff;background:linear-gradient(100deg,var(--purple),var(--purple2));
+             box-shadow:0 2px 8px rgba(106,76,147,.3)}
+  main{max-width:1100px;margin:0 auto;padding:24px 18px 70px}
+  .tab{display:none} .tab.active{display:block;animation:fade .3s ease}
+  @keyframes fade{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+  h2.section{font-size:17px;color:var(--ink);margin:6px 0 3px;font-weight:700}
+  p.lead{color:var(--mut);margin:0 0 18px;font-size:13px}
+  /* stat cards */
+  .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(168px,1fr));gap:14px;margin-bottom:24px}
+  .card{background:var(--card);border:1px solid var(--rule);border-radius:14px;padding:15px 16px;
+        box-shadow:0 2px 8px rgba(30,40,70,.05);display:flex;gap:12px;align-items:center;transition:.18s;
+        animation:rise .4s ease backwards}
+  .card:hover{transform:translateY(-3px);box-shadow:0 8px 22px rgba(30,40,70,.1)}
+  @keyframes rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+  .card .ic{width:40px;height:40px;border-radius:11px;display:grid;place-items:center;font-size:19px;
+        background:var(--soft);flex-shrink:0}
+  .card .label{font-size:10.5px;text-transform:uppercase;letter-spacing:.5px;color:var(--mut);font-weight:600}
+  .card .value{font-size:22px;font-weight:700;margin-top:2px;line-height:1.1}
+  .card.accent .ic{background:#e7f0f8;color:var(--blue)} .card.accent .value{color:var(--blue)}
+  .card.warn .ic{background:#fbe9ee;color:var(--red)} .card.warn .value{color:var(--red)}
+  .card.good .ic{background:#e4f2ed;color:var(--green)} .card.good .value{color:var(--green)}
+  .card.amber .ic{background:#fbeede;color:var(--orange)} .card.amber .value{color:var(--orange)}
+  /* tables */
+  .scroll{max-height:64vh;overflow:auto;border-radius:13px;border:1px solid var(--rule);box-shadow:0 2px 8px rgba(30,40,70,.05)}
+  table{width:100%;border-collapse:collapse;background:var(--card);font-size:12.8px}
+  th{background:linear-gradient(100deg,var(--purple),var(--blue));color:#fff;text-align:left;padding:10px 12px;
+     font-weight:600;position:sticky;top:0;font-size:11.5px;letter-spacing:.3px}
+  td{padding:9px 12px;border-top:1px solid var(--rule);vertical-align:top}
+  tbody tr{transition:.1s} tbody tr:hover td{background:#eef4fb}
+  tr:nth-child(even) td{background:var(--soft)}
+  tr:nth-child(even):hover td{background:#eef4fb}
+  .num{text-align:right;font-variant-numeric:tabular-nums}
+  .pill{display:inline-block;padding:2px 9px;border-radius:10px;font-size:10.5px;font-weight:700}
+  .pill.active{background:#e3f1ec;color:var(--green)} .pill.suspended{background:#fdf0e3;color:var(--orange)}
+  .pill.closed{background:#f7e4e8;color:var(--red)} .pill.over{background:#f7e4e8;color:var(--red)}
+  /* controls */
+  button.action{background:linear-gradient(100deg,var(--purple),var(--purple2));color:#fff;border:none;
+        border-radius:10px;padding:10px 18px;font-size:13.5px;font-weight:600;cursor:pointer;transition:.15s;
+        box-shadow:0 2px 8px rgba(106,76,147,.25)}
+  button.action:hover{filter:brightness(1.07);transform:translateY(-1px)} button.action:disabled{opacity:.5;cursor:wait;transform:none}
+  button.ghost{background:#fff;color:var(--purple);border:1px solid var(--rule);box-shadow:none}
+  .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:14px}
+  input[type=text],input[type=number]{padding:10px 14px;border:1px solid var(--rule);border-radius:10px;
+        font-size:14px;font-family:inherit;background:var(--soft);transition:.15s}
+  input:focus{outline:none;border-color:var(--purple);background:#fff;box-shadow:0 0 0 3px rgba(106,76,147,.1)}
+  input[type=text]{flex:1;min-width:240px}
+  .toolbar{display:flex;gap:7px;flex-wrap:wrap;margin-bottom:14px}
+  .toolbar button{padding:7px 14px;border:1px solid var(--rule);background:#fff;border-radius:18px;cursor:pointer;
+        font-size:12.5px;font-family:ui-monospace,Menlo,monospace;transition:.15s}
+  .toolbar button:hover{border-color:var(--purple)}
+  .toolbar button.on{background:var(--purple);color:#fff;border-color:var(--purple)}
+  .answer{background:var(--card);border:1px solid var(--rule);border-left:4px solid var(--purple);border-radius:10px;
+          padding:15px 17px;white-space:pre-wrap;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;
+          font-size:12.6px;margin-top:12px;box-shadow:0 2px 8px rgba(30,40,70,.05)}
+  .trace{font-size:11.5px;color:var(--mut);margin-top:8px}
+  .trace code{background:var(--soft);padding:2px 7px;border-radius:5px;color:var(--purple)}
+  .chips{margin:10px 0 4px}
+  .chips button{background:#fff;border:1px solid var(--rule);border-radius:16px;padding:7px 12px;font-size:12px;
+        cursor:pointer;margin:0 7px 7px 0;color:#3a4350;transition:.15s}
+  .chips button:hover{border-color:var(--purple);color:var(--purple);transform:translateY(-1px)}
+  .muted{color:var(--mut);font-size:12.5px}
+  .eml{background:#0f1622;color:#cfe0f2;border-radius:10px;padding:14px 16px;white-space:pre-wrap;
+       font-family:ui-monospace,Menlo,monospace;font-size:12px;margin-top:8px;max-height:320px;overflow:auto;
+       box-shadow:inset 0 0 0 1px rgba(255,255,255,.05)}
+  .spin{display:inline-block;width:14px;height:14px;border:2px solid var(--rule);border-top-color:var(--purple);
+        border-radius:50%;animation:s .7s linear infinite;vertical-align:-2px}
+  @keyframes s{to{transform:rotate(360deg)}}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+  @media(max-width:760px){.grid2{grid-template-columns:1fr}}
+  a.cid{color:var(--blue);cursor:pointer;text-decoration:none;font-weight:700}
+  a.cid:hover{text-decoration:underline}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <div class="logo">📒</div>
+    <div><h1>LedgerLens</h1><div class="sub">AR Collection &amp; Inquiry System</div></div>
+  </div>
+  <span id="mode"><span class="dot"></span><span id="modetext">checking…</span></span>
+</header>
+
+<nav id="nav">
+  <button data-tab="dashboard" class="active">📊 Dashboard</button>
+  <button data-tab="database">🗄️ Database</button>
+  <button data-tab="inquiry">💬 Inquiry</button>
+  <button data-tab="outreach">✉️ Outreach</button>
+  <button data-tab="report">📑 Report</button>
+  <button data-tab="audit">🛡️ Audit log</button>
+</nav>
+
+<main>
+  <section id="dashboard" class="tab active">
+    <h2 class="section">Portfolio dashboard</h2>
+    <p class="lead">High-level figures across the whole customer base — computed deterministically from the ledger.</p>
+    <div id="statCards" class="cards"><span class="muted"><span class="spin"></span> loading…</span></div>
+    <h2 class="section">Overdue accounts</h2>
+    <p class="lead">Every customer with at least one past-due, unpaid charge. Click an ID to inspect the account.</p>
+    <div id="overdueWrap" class="scroll"></div>
+  </section>
+
+  <section id="database" class="tab">
+    <h2 class="section">Database browser</h2>
+    <p class="lead">Read-only view of the SQLite ledger. Tables are allowlisted — the UI never sends raw SQL.</p>
+    <div class="toolbar" id="dbTabs"></div>
+    <div id="dbWrap" class="scroll"></div>
+  </section>
+
+  <section id="inquiry" class="tab">
+    <h2 class="section">Account inquiry (natural language)</h2>
+    <p class="lead">Ask a plain-English AR question. Answered via vetted read-only tools — never raw SQL.</p>
+    <div class="row">
+      <input id="q" type="text" placeholder='e.g. "payment history for customer 1021"' />
+      <button class="action" id="askBtn" onclick="doAsk()">Ask</button>
+    </div>
+    <div class="chips" id="chips"></div>
+    <div id="askOut"></div>
+  </section>
+
+  <section id="outreach" class="tab">
+    <h2 class="section">Automated outreach</h2>
+    <p class="lead">Scan overdue accounts and draft a personalized reminder for each. <b>Dry-run by default</b> — emails
+       are written to the outbox and audited, never actually sent unless explicitly enabled.</p>
+    <div class="row">
+      <label>Limit&nbsp;<input id="oLimit" type="number" value="5" min="1" max="40" style="width:72px"></label>
+      <button class="action" id="oBtn" onclick="doOutreach()">Run outreach (dry-run)</button>
+      <span id="oMode" class="muted"></span>
+    </div>
+    <div id="outreachOut"></div>
+  </section>
+
+  <section id="report" class="tab">
+    <h2 class="section">Receivables report</h2>
+    <p class="lead">Consolidated balances due within the next N days. Figures are computed in SQL/Python; only the
+       executive summary may be LLM-assisted.</p>
+    <div class="row">
+      <label>Window (days)&nbsp;<input id="rDays" type="number" value="30" min="1" max="365" style="width:82px"></label>
+      <button class="action" id="rBtn" onclick="doReport()">Generate report</button>
+    </div>
+    <div id="reportOut"></div>
+  </section>
+
+  <section id="audit" class="tab">
+    <h2 class="section">Audit log</h2>
+    <p class="lead">Append-only accountability trail — one entry per privileged action, PII masked/redacted.</p>
+    <div class="row"><button class="action ghost" onclick="loadAudit()">↻ Refresh</button></div>
+    <div id="auditWrap" class="scroll"></div>
+  </section>
+</main>
+
+<script>
+const $ = s => document.querySelector(s);
+const money = n => '$' + (Number(n)||0).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+async function api(path, opts){ const r = await fetch(path, opts);
+  if(!r.ok){ const e = await r.json().catch(()=>({detail:r.statusText})); throw new Error(e.detail||r.statusText);} return r.json(); }
+function statusPill(s){ return `<span class="pill ${s}">${s}</span>`; }
+function escapeHtml(s){ return (s||'').replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c])); }
+
+document.querySelectorAll('#nav button').forEach(b=>b.onclick=()=>{
+  document.querySelectorAll('#nav button').forEach(x=>x.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(x=>x.classList.remove('active'));
+  b.classList.add('active'); $('#'+b.dataset.tab).classList.add('active');
+  if(b.dataset.tab==='audit') loadAudit();
+});
+
+async function loadMode(){ try{ const m = await api('/api/mode');
+  $('#modetext').textContent = m.offline ? 'Offline' : 'Online · 70B';
+  $('#mode').classList.toggle('online', !m.offline);
+  $('#oMode').textContent = m.real_email ? '⚠ real email ENABLED' : 'real email off (safe)';
+}catch(e){ $('#modetext').textContent='API offline'; } }
+
+async function loadDashboard(){
+  const s = await api('/api/stats');
+  const cards = [
+    ['👥','Customers', s.customers, 'accent'],
+    ['💰','Total outstanding', money(s.total_outstanding), 'accent'],
+    ['📄','Open charges', s.open_charges, ''],
+    ['⚠️','Overdue customers', s.overdue_customers, 'warn'],
+    ['🔴','Overdue amount', money(s.overdue_amount), 'warn'],
+    ['⏳','Due soon charges', s.due_soon_charges, 'amber'],
+    ['📅','Due soon amount', money(s.due_soon_amount), 'amber'],
+    ['🗓️','As of', s.as_of, 'good'],
+  ];
+  $('#statCards').innerHTML = cards.map(([ic,l,v,c],i)=>
+    `<div class="card ${c}" style="animation-delay:${i*45}ms"><div class="ic">${ic}</div>
+       <div><div class="label">${l}</div><div class="value">${v}</div></div></div>`).join('');
+  const o = await api('/api/overdue');
+  let h = `<table><thead><tr><th>ID</th><th>Name</th><th>Segment</th><th>Status</th>
+           <th class="num">Overdue</th><th class="num">Charges</th><th>Oldest due</th></tr></thead><tbody>`;
+  o.rows.forEach(r=>{ h+=`<tr><td><a class="cid" onclick="lookup(${r.customer_id})">#${r.customer_id}</a></td>
+     <td>${r.first_name} ${r.last_name}</td><td>${r.segment}</td><td>${statusPill(r.account_status)}</td>
+     <td class="num">${money(r.overdue_amount)}</td><td class="num">${r.overdue_charges}</td><td>${r.oldest_due_date}</td></tr>`; });
+  h+=`</tbody></table>`; $('#overdueWrap').innerHTML = h;
+}
+
+async function loadDbTabs(){ const t = await api('/api/db/tables');
+  $('#dbTabs').innerHTML = t.tables.map((n,i)=>`<button class="${i===0?'on':''}" onclick="loadTable('${n}',this)">${n} (${t.counts[n]})</button>`).join('');
+  loadTable(t.tables[0]);
+}
+async function loadTable(name, btn){
+  if(btn){ document.querySelectorAll('#dbTabs button').forEach(b=>b.classList.remove('on')); btn.classList.add('on'); }
+  $('#dbWrap').innerHTML = '<p class="muted" style="padding:14px"><span class="spin"></span> loading…</p>';
+  const d = await api('/api/db/'+name);
+  const numeric = new Set(['amount','paid','outstanding','overdue_amount']);
+  let h = `<table><thead><tr>${d.columns.map(c=>`<th class="${numeric.has(c)?'num':''}">${c}</th>`).join('')}</tr></thead><tbody>`;
+  d.rows.forEach(r=>{ h+='<tr>'+d.columns.map(c=>{
+      let v=r[c]; if(numeric.has(c)&&v!==null) v=money(v);
+      return `<td class="${numeric.has(c)?'num':''}">${v===null?'<span class="muted">null</span>':v}</td>`;
+    }).join('')+'</tr>'; });
+  h+=`</tbody></table>`; $('#dbWrap').innerHTML = h;
+}
+
+const SAMPLES=['payment history for customer 1021','which customers have outstanding usage overage charges?',
+  'list overdue accounts','balances due within 15 days','total outstanding across the portfolio','find customer Murphy'];
+$('#chips').innerHTML = SAMPLES.map(s=>`<button onclick="$('#q').value=this.textContent;doAsk()">${s}</button>`).join('');
+$('#q').addEventListener('keydown',e=>{ if(e.key==='Enter') doAsk(); });
+async function doAsk(){
+  const q = $('#q').value.trim(); if(!q) return;
+  $('#askBtn').disabled=true; $('#askOut').innerHTML='<p class="muted"><span class="spin"></span> thinking…</p>';
+  try{ const r = await api('/api/ask',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({question:q})});
+    const tools = (r.trace||[]).map(t=>`<code>${t.tool}</code>`).join(' ') || '<i>none</i>';
+    $('#askOut').innerHTML = `<div class="answer">${escapeHtml(r.answer)}</div>
+      <div class="trace">mode: <b>${r.mode}</b> &nbsp;·&nbsp; tools used: ${tools}</div>`;
+  }catch(e){ $('#askOut').innerHTML = `<div class="answer" style="border-left-color:var(--red)">Error: ${e.message}</div>`; }
+  $('#askBtn').disabled=false;
+}
+function lookup(id){
+  document.querySelectorAll('#nav button').forEach(x=>x.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(x=>x.classList.remove('active'));
+  document.querySelector('[data-tab=inquiry]').classList.add('active'); $('#inquiry').classList.add('active');
+  $('#q').value = 'account summary for customer '+id; doAsk();
+}
+
+async function doOutreach(){
+  const limit = +$('#oLimit').value||5; $('#oBtn').disabled=true;
+  $('#outreachOut').innerHTML='<p class="muted"><span class="spin"></span> scanning &amp; drafting…</p>';
+  try{ const r = await api('/api/outreach?limit='+limit,{method:'POST'});
+    let h = `<p class="muted">Drafted <b>${r.count}</b> reminder(s); ${money(r.total_overdue)} past due.
+             Mode: ${r.real_email?'<b style="color:var(--red)">SMTP send</b>':'dry-run → outbox'}.</p>
+      <div class="scroll"><table><thead><tr><th>ID</th><th>Name (masked)</th><th>To (masked)</th><th class="num">Overdue</th><th>Mode</th></tr></thead><tbody>`;
+    r.results.forEach(x=>{ h+=`<tr><td>#${x.customer_id}</td><td>${x.name}</td><td>${x.to}</td>
+        <td class="num">${money(x.overdue_amount)}</td><td><span class="pill active">${x.mode}</span></td></tr>`; });
+    h+=`</tbody></table></div>`;
+    if(r.results[0]) h+=`<p class="muted" style="margin-top:14px">Sample draft preview (#${r.results[0].customer_id}):</p>
+        <div class="eml">${escapeHtml(r.results[0].preview)}</div>`;
+    $('#outreachOut').innerHTML=h;
+  }catch(e){ $('#outreachOut').innerHTML=`<div class="answer" style="border-left-color:var(--red)">Error: ${e.message}</div>`; }
+  $('#oBtn').disabled=false;
+}
+
+async function doReport(){
+  const days = +$('#rDays').value||30; $('#rBtn').disabled=true;
+  $('#reportOut').innerHTML='<p class="muted"><span class="spin"></span> building…</p>';
+  try{ const r = await api('/api/report?days='+days); const rep=r.report;
+    let h = `<div class="cards">
+      <div class="card accent"><div class="ic">👥</div><div><div class="label">Customers</div><div class="value">${rep.customer_count}</div></div></div>
+      <div class="card"><div class="ic">📄</div><div><div class="label">Charges</div><div class="value">${rep.charge_count}</div></div></div>
+      <div class="card good"><div class="ic">💵</div><div><div class="label">Total due (${rep.window_days}d)</div><div class="value">${money(rep.total_due)}</div></div></div></div>`;
+    if(r.narrative) h+=`<div class="answer">${escapeHtml(r.narrative)}</div>`;
+    h+=`<div class="grid2" style="margin-top:18px">
+      <div><h2 class="section">By charge type</h2><div class="scroll"><table><thead><tr><th>Type</th><th class="num">Charges</th><th class="num">Amount</th></tr></thead><tbody>`;
+    Object.entries(rep.by_charge_type).forEach(([k,v])=>{ h+=`<tr><td>${k}</td><td class="num">${v.count}</td><td class="num">${money(v.amount)}</td></tr>`; });
+    h+=`</tbody></table></div></div><div><h2 class="section">Customers (highest first)</h2><div class="scroll"><table><thead><tr><th>ID</th><th>Name</th><th class="num">Amount</th></tr></thead><tbody>`;
+    rep.customers.forEach(c=>{ h+=`<tr><td>#${c.customer_id}</td><td>${c.name}</td><td class="num">${money(c.amount)}</td></tr>`; });
+    h+=`</tbody></table></div></div></div>`;
+    $('#reportOut').innerHTML=h;
+  }catch(e){ $('#reportOut').innerHTML=`<div class="answer" style="border-left-color:var(--red)">Error: ${e.message}</div>`; }
+  $('#rBtn').disabled=false;
+}
+
+async function loadAudit(){
+  $('#auditWrap').innerHTML='<p class="muted" style="padding:14px"><span class="spin"></span> loading…</p>';
+  const a = await api('/api/audit?n=60');
+  let h = `<table><thead><tr><th>Time (UTC)</th><th>Actor</th><th>Action</th><th>Cust</th><th>Detail</th></tr></thead><tbody>`;
+  a.entries.forEach(e=>{ h+=`<tr><td>${(e.ts||'').replace('T',' ').slice(0,19)}</td><td>${e.actor}</td>
+     <td><code style="color:var(--purple)">${e.action}</code></td><td>${e.customer_id?('#'+e.customer_id):'—'}</td>
+     <td>${escapeHtml(e.detail||'')}</td></tr>`; });
+  h+=`</tbody></table>`; $('#auditWrap').innerHTML = a.entries.length? h : '<p class="muted" style="padding:14px">Audit log is empty.</p>';
+}
+
+loadMode(); loadDashboard(); loadDbTabs();
+</script>
+</body>
+</html>

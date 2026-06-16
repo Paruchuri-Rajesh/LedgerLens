@@ -3,3 +3,17 @@ groq>=0.11              # Groq API (OpenAI-compatible chat + tool use)
 python-dotenv>=1.0      # load a local .env for GROQ_API_KEY
 reportlab>=4.0          # project report PDF generation
 matplotlib>=3.7         # architecture diagram rendering
+
+# Web frontend (REST API + single-page UI)
+fastapi>=0.110          # REST API over the same orchestration modules
+uvicorn[standard]>=0.29 # ASGI server to run the API + serve the web UI
+
+# BursarBot — LangChain chatbot rebuild (bursarbot/ package)
+langchain>=1.0          # orchestration: create_agent + agent middleware
+langchain-groq>=1.0     # Groq chat model for LangChain
+langgraph>=1.0          # agent runtime + checkpointer memory (pulled by langchain)
+pageindex>=0.2          # vectorless RAG (hosted tree-search SDK; optional key)
+deepeval>=3.0           # optional: LLM-eval metrics (custom harness also provided)
+langsmith>=0.8          # agent tracing + dataset evaluation (optional key)
+langchain-ollama>=0.2   # local Ollama backup model (used when Groq is unavailable)
+mcp[cli]>=1.2           # Model Context Protocol server (attach to Claude Desktop)

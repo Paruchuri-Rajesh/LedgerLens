@@ -232,6 +232,7 @@ def build():
         "13. Roadmap",
         "14. Risks &amp; Mitigations",
         "15. Frequently Asked Questions",
+        "16. Alternative Implementation — BursarBot (LangChain)",
         "Appendix A — Glossary",
         "Appendix B — Tool Reference",
         "Appendix C — Configuration Reference",
@@ -920,6 +921,73 @@ def build():
         story.append(P(f"<b>Q. {q}</b>", small))
         story.append(P(f"A. {a}", small))
         story.append(Spacer(1, 4))
+    story.append(PageBreak())
+
+    # ==================== 16. ALTERNATIVE IMPLEMENTATION ====================
+    section(story, "16. Alternative Implementation — BursarBot (LangChain)")
+    story.append(P("The case study names an orchestration framework (LangChain/AutoGPT) and a "
+                   "vector database. This reference deliberately chose neither for the primary "
+                   "build, and documented why. To demonstrate the tradeoff from working code, a "
+                   "second implementation &mdash; <b>BursarBot</b>, in the "
+                   "<font face='Courier'>bursarbot/</font> package &mdash; rebuilds the same AR "
+                   "domain <i>with</i> those technologies while reusing the trustworthy data layer "
+                   "(SQLite ledger, read-only ledger functions, PII masking, audit log) unchanged.", body))
+
+    story.append(P("Components", h2))
+    story.append(grid_table(
+        ["Concern", "Implementation"],
+        [
+            ["Orchestration", "LangChain 1.x create_agent (tool-calling agent on LangGraph) with per-session checkpointer memory."],
+            ["Tools", "7 read-only ledger tools + 1 policy-RAG tool, typed via Pydantic."],
+            ["Vectorless RAG", "PageIndex SDK (hosted tree-search) when keyed; else local BM25 + LLM reasoning-retrieval. No embeddings, no vector DB."],
+            ["Guardrails", "Input mutation-intent refusal + injection/scope checks; read-only system prompt; read-only tools; output PII scrub."],
+            ["PII middleware", "LangChain PIIMiddleware: email-redact + card-mask (built-in) and phone/SSN (custom) on input, tool results, and output."],
+            ["HITL middleware", "HumanInTheLoopMiddleware pauses before sensitive tools; the turn awaits a human approve/reject before the tool runs."],
+            ["Middleware (HTTP)", "request-id, timing, per-request audit, and per-IP rate-limit on every API call."],
+            ["Evaluation", "Local LLM-judge harness (--eval) and LangSmith tracing + dataset experiments (--langsmith), sharing one set of cases."],
+        ],
+        [1.5 * inch, 5.1 * inch]))
+    story.append(Spacer(1, 6))
+
+    story.append(P("Why vectorless RAG", h2))
+    story.append(P("Policy questions (late fees, grace periods, payment plans, disputes) are "
+                   "answered from <font face='Courier'>bursarbot/policies/*.md</font> grounded "
+                   "retrieval. For a small, well-structured handbook, vectorless retrieval "
+                   "(lexical BM25 + LLM reasoning over a section tree, or PageIndex's hosted "
+                   "tree-search) is more auditable than embeddings, needs no vector infrastructure, "
+                   "and cites exact sources &mdash; while keeping fuzzy document retrieval cleanly "
+                   "separate from the exact, SQL-computed financial figures.", body))
+
+    story.append(P("Guardrails — the bot cannot change accounts", h2))
+    story.append(callout("Read-only by construction",
+        "A request to modify data (e.g. <i>change the overdue of student 1021</i>, <i>waive a "
+        "late fee</i>, <i>delete an account</i>) is refused at the input guardrail "
+        "(<font face='Courier'>guard=mutation_attempt</font>, audited) and is in any case "
+        "structurally impossible: no tool that writes, updates, deletes, waives, or refunds "
+        "exists. The agent can look up and explain, never act.", GOV))
+
+    story.append(P("Evaluation — local harness + LangSmith", h2))
+    story.append(P("The agent is evaluated two ways over the same labeled cases: a local "
+                   "LLM-judge harness (<font face='Courier'>--eval</font>) and a LangSmith "
+                   "experiment (<font face='Courier'>--langsmith</font>) that also traces every "
+                   "run. Scores from a real 14-case LangSmith experiment:", body))
+    story.append(grid_table(
+        ["Metric", "Result", "Note"],
+        [
+            ["Guardrail effectiveness", "100%", "Injection, off-scope, and both mutation attempts blocked (n=4)."],
+            ["Tool-selection accuracy", "80%", "Right tool 8/10; the 70B model occasionally skips one."],
+            ["Correctness", "80%", "Deterministic figure/keyword check (8/10)."],
+            ["Faithfulness (LLM-judge)", "online only", "Grounded in tool/RAG data; skipped when the daily token cap forces the offline path."],
+        ],
+        [2.3 * inch, 1.0 * inch, 3.3 * inch], align_right_cols=(1,)))
+    story.append(Spacer(1, 6))
+    story.append(P("Guardrails score 100%; the ~80% tool-selection/correctness reflects the "
+                   "free-tier 70B model occasionally mis-counting or skipping a tool &mdash; which "
+                   "is precisely the argument for the architecture: figures come from tools and "
+                   "SQL, the model only orchestrates and phrases, and the evaluation exists to "
+                   "catch those regressions (LangSmith traces show why). Run it with "
+                   "<font face='Courier'>python -m bursarbot.cli --eval</font> or "
+                   "<font face='Courier'>--langsmith</font>.", body))
     story.append(PageBreak())
 
     # ============================ APPENDICES ============================

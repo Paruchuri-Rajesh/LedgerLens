@@ -24,11 +24,15 @@ def get_customer(customer_id: int) -> dict | None:
 
 def search_customers_by_name(name: str) -> list[dict]:
     like = f"%{name.strip()}%"
+    # Match against the first name, the last name, OR the full "first last"
+    # string, so a query like "Diego Singh" resolves even though neither column
+    # individually contains the whole phrase.
     return query(
         "SELECT customer_id, first_name, last_name, segment, account_status "
         "FROM customers WHERE first_name LIKE ? OR last_name LIKE ? "
+        "OR (first_name || ' ' || last_name) LIKE ? "
         "ORDER BY last_name LIMIT 25",
-        (like, like),
+        (like, like, like),
     )
 
 
