@@ -4,7 +4,7 @@ Produce a consolidated summary of all customers with balances scheduled to be
 due within the next N days (default 30). Outputs:
 
   * a CSV  (machine-readable, for finance systems / spreadsheets)
-  * a Markdown report (human-readable, with an optional Claude-written
+  * a Markdown report (human-readable, with an optional LLM-written
     executive summary)
 
 Aggregation is pure SQL/Python (trustworthy numbers); only the prose narrative
@@ -68,7 +68,7 @@ def build_due_within_report(days: int | None = None, *, actor: str = "staff") ->
 
 
 def narrative(report: dict) -> str:
-    """A short executive summary — via Claude, or a deterministic sentence."""
+    """A short executive summary — via the LLM, or a deterministic sentence."""
     breakdown = ", ".join(
         f"{k} ${v['amount']:.2f}" for k, v in report["by_charge_type"].items()
     ) or "none"

@@ -6,7 +6,7 @@ collections operation:
 1. Automated Outreach   — scan the AR ledger for overdue balances and
                           generate/dispatch personalized email reminders.
 2. Account Inquiry (NLP)— let staff ask natural-language questions answered
-                          via Claude tool-use over vetted, read-only DB tools.
+                          via LLM tool-use over vetted, read-only DB tools.
 3. Receivables Report   — consolidate balances due within the next N days.
 
 The package is deliberately small and dependency-light so it can be read

@@ -1,7 +1,7 @@
 """Central configuration for LedgerLens.
 
 All tunables live here so the rest of the codebase never reaches into the
-environment directly. Secrets (the Anthropic API key) are read from the
+environment directly. Secrets (the Groq API key) are read from the
 environment only — never hard-coded, never logged.
 """
 from __future__ import annotations
@@ -29,13 +29,16 @@ DOCS_DIR = ROOT_DIR / "docs"
 for _d in (DATA_DIR, OUTBOX_DIR, REPORTS_DIR, DOCS_DIR):
     _d.mkdir(parents=True, exist_ok=True)
 
-# --- Model ----------------------------------------------------------------
-# Default to the latest, most capable Claude model. The exact ID can be
-# overridden via env without touching code.
-MODEL_ID = os.environ.get("LEDGERLENS_MODEL", "claude-opus-4-8")
+# --- Model / provider -----------------------------------------------------
+# LedgerLens talks to Groq (OpenAI-compatible API) — fast and free-tier
+# friendly. The model behind the provider seam (llm.py) can be swapped without
+# touching the rest of the codebase. Default is Groq's recommended tool-use
+# model; override via env.
+PROVIDER = "Groq"
+MODEL_ID = os.environ.get("LEDGERLENS_MODEL", "llama-3.3-70b-versatile")
 
 # --- Runtime mode ---------------------------------------------------------
-ANTHROPIC_API_KEY = os.environ.get("ANTHROPIC_API_KEY")
+GROQ_API_KEY = os.environ.get("GROQ_API_KEY")
 
 # Force the deterministic, no-network mock path even if a key is present.
 FORCE_OFFLINE = os.environ.get("LEDGERLENS_OFFLINE", "").lower() in {"1", "true", "yes"}
@@ -62,4 +65,4 @@ def today() -> date:
 
 def is_offline() -> bool:
     """True when we should use the deterministic mock instead of the API."""
-    return FORCE_OFFLINE or not ANTHROPIC_API_KEY
+    return FORCE_OFFLINE or not GROQ_API_KEY

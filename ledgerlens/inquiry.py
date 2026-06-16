@@ -1,6 +1,6 @@
 """Capability 2 — Account Inquiry (NLP).
 
-Staff ask a natural-language question; Claude answers it by calling the vetted,
+Staff ask a natural-language question; the LLM answers it by calling the vetted,
 read-only tools in ``tools.py`` and reasoning over the structured results.
 
 Examples the agent handles:
@@ -9,7 +9,7 @@ Examples the agent handles:
   * "How much is overdue across the whole customer base?"
 
 Two execution paths share the same tools:
-  * online  — Claude drives a tool-use loop (``llm.run_agent``).
+  * online  — the LLM drives a tool-use loop (``llm.run_agent``).
   * offline — a deterministic intent router (no network) so the capability is
               demonstrable without an API key.
 
@@ -59,7 +59,7 @@ def ask(question: str, *, actor: str = "staff") -> dict:
             mode = "online"
         except Exception as exc:
             answer, trace = _offline_answer(question)
-            answer = f"[Claude unavailable: {exc}. Used offline router.]\n\n{answer}"
+            answer = f"[Model unavailable: {exc}. Used offline router.]\n\n{answer}"
             mode = "offline_fallback"
 
     for call in trace:
@@ -69,7 +69,7 @@ def ask(question: str, *, actor: str = "staff") -> dict:
 
 
 # --------------------------------------------------------------------------
-# Offline deterministic intent router. Not as flexible as Claude, but it calls
+# Offline deterministic intent router. Not as flexible as the LLM, but it calls
 # the exact same tools and formats real data — enough to demo the capability.
 # --------------------------------------------------------------------------
 

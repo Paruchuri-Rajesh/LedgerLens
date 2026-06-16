@@ -188,14 +188,14 @@ def build():
     story.append(Spacer(1, 0.45 * inch))
     story.append(P("An AI agent that streamlines accounts-receivable collection and "
                    "inquiry: automated overdue-balance outreach, natural-language "
-                   "account inquiry powered by Claude, and consolidated receivables "
+                   "account inquiry powered by an LLM (Groq), and consolidated receivables "
                    "reporting — designed PII-first.",
                    S("covbody", parent=body, alignment=TA_CENTER, fontSize=11)))
     story.append(Spacer(1, 0.55 * inch))
     cover_meta = Table([
         [P("<b>Project</b>", small), P("LedgerLens — AR Collection &amp; Inquiry System", small)],
-        [P("<b>Model</b>", small), P(f"Claude (<font face='Courier'>{config.MODEL_ID}</font>) via the Anthropic Messages API", small)],
-        [P("<b>Stack</b>", small), P("Python · SQLite · Anthropic SDK (tool-use) · reportlab · matplotlib", small)],
+        [P("<b>Model</b>", small), P(f"Groq · <font face='Courier'>{config.MODEL_ID}</font> (OpenAI-compatible API)", small)],
+        [P("<b>Stack</b>", small), P("Python · SQLite · Groq SDK (tool-use) · reportlab · matplotlib", small)],
         [P("<b>Capabilities</b>", small), P("Automated outreach · NL account inquiry · receivables reporting", small)],
         [P("<b>Version</b>", small), P("1.0", small)],
     ], colWidths=[1.5 * inch, 5.1 * inch])
@@ -253,11 +253,11 @@ def build():
     story.append(bullets([
         "<b>Automated Outreach</b> — scans the accounts-receivable (AR) ledger, "
         "identifies accounts with overdue balances, and generates a personalized, "
-        "on-brand email reminder for each (drafted by Claude), then dispatches it "
+        "on-brand email reminder for each (drafted by the LLM), then dispatches it "
         "through a guarded channel (dry-run by default).",
         "<b>Account Inquiry (NLP)</b> — lets staff ask plain-English questions such "
         "as <i>“Provide the payment history for customer #1021”</i> or "
-        "<i>“Which customers have outstanding usage overage charges?”</i> Claude "
+        "<i>“Which customers have outstanding usage overage charges?”</i> The LLM "
         "answers by calling vetted, read-only data tools — never by writing raw SQL.",
         "<b>Receivables Reporting</b> — produces a consolidated summary of every "
         "customer with a balance due within the next 30 days, as CSV (for finance "
@@ -348,7 +348,7 @@ def build():
     story.append(P(
         "LedgerLens is a layered system. Actors reach it through a thin interface; "
         "an orchestration layer holds the three capability workflows; a reasoning "
-        "layer is Claude driving a tool-use loop over vetted read-only tools; and a "
+        "layer is the LLM driving a tool-use loop over vetted read-only tools; and a "
         "data/governance layer owns the ledger, PII masking, the audit log, and the "
         "outputs. The diagram below shows the request flow (solid), data writes "
         "(dotted), and governance/roadmap edges (dashed).", body))
@@ -358,8 +358,8 @@ def build():
         story.append(P("Figure 1 — LedgerLens layered architecture.", caption))
     story.append(P("3.1 Capability-to-component map", h2))
     story.append(kv_table([
-        ("Automated Outreach", "<font face='Courier'>outreach.py</font> → <font face='Courier'>ledger.get_overdue_accounts()</font> → Claude draft → guarded dispatch + audit"),
-        ("Account Inquiry (NLP)", "<font face='Courier'>inquiry.py</font> → Claude tool-use loop over <font face='Courier'>tools.py</font> (7 read-only tools)"),
+        ("Automated Outreach", "<font face='Courier'>outreach.py</font> → <font face='Courier'>ledger.get_overdue_accounts()</font> → LLM draft → guarded dispatch + audit"),
+        ("Account Inquiry (NLP)", "<font face='Courier'>inquiry.py</font> → LLM tool-use loop over <font face='Courier'>tools.py</font> (7 read-only tools)"),
         ("Receivables Report", "<font face='Courier'>reporting.py</font> → SQL aggregation → CSV + Markdown + optional LLM narrative"),
         ("Single source of truth", "<font face='Courier'>database.py</font> / <font face='Courier'>ledger.py</font> — SQLite with a <font face='Courier'>charge_balances</font> view"),
         ("Governance", "<font face='Courier'>pii.py</font> (masking/redaction) + <font face='Courier'>audit.py</font> (append-only JSONL)"),
@@ -425,46 +425,49 @@ def build():
         "Five layers (Figure 1), each depending only on the one below it: "
         "<b>Actors</b> → <b>Interface</b> (CLI / API, authN/Z, rate limiting) → "
         "<b>Orchestration</b> (the three capability workflows) → <b>Reasoning &amp; "
-        "Governed Tools</b> (Claude + the read-only tool layer + guardrails) → "
+        "Governed Tools</b> (the LLM + the read-only tool layer + guardrails) → "
         "<b>Data &amp; Governance</b> (SQLite ledger, PII masking, audit log, "
         "outputs). The separation means a change in one layer (say, swapping SQLite "
         "for Postgres) does not ripple upward.", body))
 
     story.append(P("5.2 Large Language Model selection", h2))
     story.append(P(
-        f"LedgerLens uses <b>Claude</b> (<font face='Courier'>{config.MODEL_ID}</font>) "
-        "through the Anthropic Messages API. Selection criteria for this domain:", body))
+        f"LedgerLens uses <b>Groq</b> serving <font face='Courier'>{config.MODEL_ID}</font> "
+        "through Groq's OpenAI-compatible API. Selection criteria for this domain:", body))
     story.append(bullets([
         "<b>First-class tool use (function calling).</b> The inquiry capability is "
-        "built on Claude reliably choosing the right typed tool and arguments — the "
+        "built on the model reliably choosing the right typed tool and arguments — the "
         "single most important capability here.",
         "<b>Instruction-following &amp; safety.</b> Reminder emails must stay "
         "on-policy (respectful, no invented amounts); the inquiry agent must stay "
-        "in scope and resist prompt injection. Claude's steerability supports this.",
-        "<b>Adaptive thinking.</b> Multi-step inquiries (resolve a name → look up an "
-        "ID → fetch the account) benefit from the model planning across tool calls.",
+        "in scope and resist prompt injection. The chosen model's steerability supports this.",
+        "<b>Free tier &amp; speed.</b> Groq offers a free tier and very low-latency "
+        "inference, which suits an interactive inquiry tool and a nightly batch run.",
+        "<b>Multi-step reasoning.</b> Inquiries (resolve a name → look up an ID → "
+        "fetch the account) need the model to plan across several tool calls.",
         "<b>Quality of generated prose</b> for outreach and report narratives.",
     ]))
     story.append(callout(
-        "Why a hosted frontier model (vs. self-hosted OSS)?",
-        "For a billing team the engineering cost and risk of self-hosting an open "
-        "model rarely pays off: volumes are modest, correctness and safety matter "
-        "more than marginal token cost, and PII can be protected with a "
-        "data-processing agreement plus zero-retention inference. The architecture "
-        "keeps the model behind a provider seam (<font face='Courier'>llm.py</font>), "
-        "so swapping models — including a self-hosted one — is a one-file change.",
+        "Why Groq + an open model?",
+        "Groq serves open-weight models (Llama and others) over an OpenAI-compatible "
+        "API with a free tier and best-in-class latency — ideal for a cost-sensitive "
+        "back-office tool. PII is protected with a data-processing agreement and a "
+        "no-training commitment; the model stays behind a provider seam "
+        "(<font face='Courier'>llm.py</font>), so swapping the model — or moving to a "
+        "self-hosted or different vendor later — is a one-file change.",
         ACCENT2))
     story.append(Spacer(1, 4))
     story.append(P("<b>Model tiering.</b> In production, route cheap high-volume work "
-                   "(routine reminder drafts) to a smaller Claude model and reserve "
-                   "the flagship for complex multi-step inquiries — purely a "
+                   "(routine reminder drafts) to a smaller/faster Groq model (e.g. "
+                   "<font face='Courier'>llama-3.1-8b-instant</font>) and reserve a larger "
+                   "model for complex multi-step inquiries — purely a "
                    "configuration choice via <font face='Courier'>LEDGERLENS_MODEL</font>.",
                    small))
 
     story.append(P("5.3 Orchestration framework &amp; the agent loop", h2))
     story.append(P(
         "LedgerLens uses a <b>deliberately thin, code-owned orchestration loop</b> "
-        "built directly on the Anthropic SDK rather than a heavyweight agent "
+        "built directly on the Groq SDK rather than a heavyweight agent "
         "framework (LangChain, AutoGPT, etc.):", body))
     story.append(bullets([
         "<b>Determinism and auditability.</b> A hand-written tool-use loop "
@@ -473,16 +476,16 @@ def build():
         "<b>Smaller attack / dependency surface.</b> Fewer third-party layers "
         "between the prompt and the database.",
         "<b>Portability.</b> The loop is ~40 lines; it can be lifted into LangGraph, "
-        "the Anthropic Agent SDK, or another runtime later without redesigning the "
+        "a higher-level agent framework, or another runtime later without redesigning the "
         "tools or data layer.",
     ]))
     story.append(P("The loop, step by step:", small))
     story.append(numbered([
-        "Send the user's question + the tool schemas + the scoped system prompt to Claude.",
-        "If Claude returns a <font face='Courier'>tool_use</font> block, dispatch it "
-        "through <font face='Courier'>execute_tool</font> (validated, read-only).",
-        "Append the <font face='Courier'>tool_result</font> and call Claude again.",
-        "Repeat until Claude returns a final text answer, or a step budget "
+        "Send the user's question + the tool schemas + the scoped system prompt to the model.",
+        "If the model requests a tool call, dispatch it through "
+        "<font face='Courier'>execute_tool</font> (validated, read-only).",
+        "Append the tool result to the conversation and call the model again.",
+        "Repeat until the model returns a final text answer, or a step budget "
         "(default 8) is hit — a hard stop against runaway loops.",
         "Record every tool call in the audit trail.",
     ], st=small))
@@ -531,7 +534,7 @@ def build():
     story.append(bullets([
         "Index the billing policy handbook, payment-plan rules, refund schedules, "
         "dunning policy, and FAQ pages as embeddings.",
-        "At inquiry time, retrieve relevant passages so Claude can answer <i>“What "
+        "At inquiry time, retrieve relevant passages so the LLM can answer <i>“What "
         "are the late-fee rules for an enterprise account on a payment plan?”</i> "
         "with citations.",
         "Keep the two retrieval modes separate: <b>tools for figures, RAG for "
@@ -562,7 +565,7 @@ def build():
         "customer with past-due, unpaid charges.",
         "Skips closed accounts (a policy guardrail) and accounts with no itemizable "
         "overdue lines.",
-        "Builds a least-privilege prompt and asks Claude to draft a warm, "
+        "Builds a least-privilege prompt and asks the LLM to draft a warm, "
         "non-threatening reminder (offline: a deterministic template).",
         "Wraps the body in a proper email message and writes it to the outbox as a "
         "<font face='Courier'>.eml</font> file (dry-run); real SMTP is opt-in.",
@@ -577,13 +580,13 @@ def build():
     story.append(P("6.2 Account Inquiry (NLP)", h2))
     story.append(P("Example multi-step resolution for <i>“What does Maya owe?”</i>:", small))
     story.append(numbered([
-        "Claude calls <font face='Courier'>search_customers_by_name(\"Maya\")</font> "
+        "The LLM calls <font face='Courier'>search_customers_by_name(\"Maya\")</font> "
         "→ gets candidate IDs.",
-        "Claude calls <font face='Courier'>get_account_summary(customer_id)</font> for "
+        "The LLM calls <font face='Courier'>get_account_summary(customer_id)</font> for "
         "the right match.",
-        "Claude composes a concise answer citing the ID and amounts to the cent.",
+        "The LLM composes a concise answer citing the ID and amounts to the cent.",
     ], st=small))
-    story.append(P("If Claude is unavailable (no key), a deterministic intent router "
+    story.append(P("If the LLM is unavailable (no key), a deterministic intent router "
                    "maps the question to the same tools — so the capability is "
                    "demonstrable offline, just with less linguistic flexibility.", small))
 
@@ -591,7 +594,7 @@ def build():
     story.append(P(
         "The reporter aggregates outstanding balances due within N days by charge "
         "type and by customer using pure SQL/Python, writes a CSV (for finance "
-        "systems) and a Markdown report (for people), and optionally asks Claude "
+        "systems) and a Markdown report (for people), and optionally asks the LLM "
         "for a 3–5 sentence executive summary over the <i>already-computed</i> "
         "figures — so the narrative can contextualize but never fabricate a "
         "number.", body))
@@ -677,21 +680,22 @@ def build():
         "queries, so moving to Postgres / a warehouse / a billing API is a "
         "contained change behind the same tool interface.",
         "<b>Batch the outreach.</b> Overdue scanning is set-based SQL; reminder "
-        "generation is embarrassingly parallel and a natural fit for the Anthropic "
-        "<b>Message Batches API</b> (≈50% cheaper, async) at scale.",
-        "<b>Prompt caching</b> for the shared system prompts and tool schemas to cut "
-        "cost/latency on the high-volume inquiry path.",
-        "<b>Model tiering</b> (small model for routine drafts, flagship for complex "
-        "inquiries) and queue-based workers for the nightly run.",
+        "generation is embarrassingly parallel — fan it out across worker processes. "
+        "Groq's high-throughput, low-latency inference keeps even a large nightly run "
+        "within a short window; route to an async batch endpoint if cost-batching is needed.",
+        "<b>Reuse shared context</b> — the system prompt and tool schemas are identical "
+        "across calls; keep them compact to cut tokens on the high-volume inquiry path.",
+        "<b>Model tiering</b> (small fast model for routine drafts, larger model for "
+        "complex inquiries) and queue-based workers for the nightly run.",
         "<b>Stateless services</b> behind a load balancer; the DB and audit sink are "
         "the only stateful components.",
     ]))
     story.append(P("8.2 Indicative cost &amp; performance model", h2))
     story.append(P(
         "Order-of-magnitude only. A reminder draft or a typical inquiry is a few "
-        "thousand tokens. With prompt caching on the shared system prompt + tool "
-        "schemas and the Batches API for nightly generation, per-action cost stays "
-        "in the fractions-of-a-cent to low-cents range, and a nightly run over "
+        "thousand tokens. With compact shared system prompts + tool schemas and "
+        "Groq's fast inference for nightly generation, per-action cost stays "
+        "very low on Groq's free/low-cost tiers, and a nightly run over "
         "thousands of overdue accounts completes well within a maintenance window. "
         "Tiering routine drafts to a smaller model drives this down further.", small))
     story.append(P("8.3 Reliability", h2))
@@ -790,9 +794,9 @@ def build():
         ("database.py", "SQLite schema + deterministic synthetic data (seeded)."),
         ("ledger.py", "The only data-reading layer; balance math and collection queries."),
         ("tools.py", "7 vetted read-only tools + JSON schemas for the LLM."),
-        ("llm.py", "Anthropic wrapper: one-shot completion + manual tool-use loop."),
+        ("llm.py", "Groq wrapper: one-shot completion + manual tool-use loop."),
         ("outreach.py", "Capability 1 — overdue scan, draft, guarded dispatch."),
-        ("inquiry.py", "Capability 2 — NL inquiry (Claude online; intent router offline)."),
+        ("inquiry.py", "Capability 2 — NL inquiry (Groq online; intent router offline)."),
         ("reporting.py", "Capability 3 — due-within-N-days report (CSV + Markdown)."),
         ("pii.py / audit.py", "Governance — masking/redaction and append-only audit log."),
         ("cli.py", "Command-line interface tying it together."),
@@ -800,8 +804,8 @@ def build():
     story.append(P("11.2 Running it", h2))
     story.append(P("The project runs <b>fully offline</b> with a deterministic mock so "
                    "it is demonstrable without an API key; setting "
-                   "<font face='Courier'>ANTHROPIC_API_KEY</font> activates the live "
-                   "Claude path automatically.", body))
+                   "<font face='Courier'>GROQ_API_KEY</font> activates the live "
+                   "Groq path automatically.", body))
     story.append(P(
         "python -m venv .venv &amp;&amp; source .venv/bin/activate<br/>"
         "pip install -r requirements.txt<br/><br/>"
@@ -814,7 +818,7 @@ def build():
         "python -m ledgerlens.cli report --days 30<br/>"
         "python -m ledgerlens.cli audit --n 10", mono))
     story.append(P("To use the live model: <font face='Courier'>export "
-                   "ANTHROPIC_API_KEY=sk-ant-…</font> then re-run any command. Live "
+                   "GROQ_API_KEY=gsk_…</font> then re-run any command. Live "
                    "email sending stays off unless "
                    "<font face='Courier'>LEDGERLENS_SEND_EMAIL=1</font> is set.", small))
     story.append(PageBreak())
@@ -856,7 +860,7 @@ def build():
         "Team", mono))
     story.append(P("Each reminder is written to the outbox as a standard .eml and "
                    "recorded (with a masked recipient) in the audit log. When a live "
-                   "API key is present, Claude personalizes the wording further.", small))
+                   "API key is present, the LLM personalizes the wording further.", small))
     story.append(PageBreak())
 
     # ============================ 13. ROADMAP ============================
@@ -864,7 +868,7 @@ def build():
     story.append(bullets([
         "RAG over policy documents (vector DB) for policy-grounded answers with "
         "citations.",
-        "Postgres + pgvector; Message Batches API for nightly outreach at scale.",
+        "Postgres + pgvector; async batch/worker fan-out for nightly outreach at scale.",
         "Outreach review/approval UI and multi-channel (email + SMS) dispatch.",
         "Payment-plan recommendations and predictive delinquency scoring.",
         "Per-team tenancy and SSO; full SIEM integration and dashboards.",
@@ -881,7 +885,7 @@ def build():
             ["Model gives a wrong-but-confident answer", "Figures are tool/code-derived; grounding checks in CI; answers cite IDs for verification."],
             ["Over-automation erodes trust", "Human-in-the-loop on send; dry-run default; bounded read-only scope."],
             ["Vendor lock-in", "Provider seam isolates the model; tools/data are vendor-agnostic."],
-            ["Cost spikes at scale", "Batch API, prompt caching, model tiering, step budget."],
+            ["Cost spikes at scale", "Async batching, model tiering, compact shared prompts, step budget."],
             ["Regulatory change", "Governance layer (masking/audit) is centralized and easy to extend."],
         ],
         [2.7 * inch, 3.9 * inch], accent=GOV))
@@ -902,7 +906,7 @@ def build():
          "append-only audit trail, env-only secrets, and a provider DPA with "
          "zero-retention in production."),
         ("How does it scale and port to other domains?",
-         "Stateless services, batch API for bulk generation, prompt caching, and "
+         "Stateless services, batch/worker fan-out for bulk generation, compact shared prompts, and "
          "three clean seams (model / tools / data) so a sibling agent is mostly a "
          "new tool set + system prompt."),
         ("What stays human?",
@@ -910,7 +914,7 @@ def build():
          "humans approve and send."),
         ("Does it work without an API key?",
          "Yes — a deterministic offline mode runs all three capabilities for demos "
-         "and CI; the live Claude path activates automatically when a key is set."),
+         "and CI; the live Groq path activates automatically when a key is set."),
     ]
     for q, a in qa:
         story.append(P(f"<b>Q. {q}</b>", small))
@@ -953,8 +957,8 @@ def build():
     story.append(Spacer(1, 8))
     section(story, "Appendix C — Configuration Reference")
     story.append(kv_table([
-        ("ANTHROPIC_API_KEY", "Enables the live Claude path; absent → offline mode."),
-        ("LEDGERLENS_MODEL", "Claude model id (default claude-opus-4-8)."),
+        ("GROQ_API_KEY", "Enables the live LLM path via Groq; absent → offline mode."),
+        ("LEDGERLENS_MODEL", "Groq model id (default llama-3.3-70b-versatile)."),
         ("LEDGERLENS_OFFLINE", "Force offline mock even with a key."),
         ("LEDGERLENS_TODAY", "Pin 'today' for reproducible demos."),
         ("LEDGERLENS_DUE_WINDOW", "Reporting look-ahead window in days (default 30)."),

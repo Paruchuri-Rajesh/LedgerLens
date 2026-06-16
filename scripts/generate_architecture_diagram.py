@@ -94,7 +94,7 @@ def main() -> int:
 
     # --- Reasoning & tools ---
     claude = box(ax, 1.0, 7.4, 4.6, 2.0,
-                 "Claude  (claude-opus-4-8)\nAnthropic Messages API\n\nadaptive thinking · tool-use loop",
+                 "Groq LLM  (llama-3.3-70b)\nOpenAI-compatible API\n\ntool-use loop · fast inference",
                  C_LLM, fontsize=9.5)
     toolbox = box(ax, 6.1, 7.4, 4.7, 2.0,
                   "Vetted read-only tools\n(function calling)\n\naccount_summary · payment_history\noverdue · due_within · charge_type",

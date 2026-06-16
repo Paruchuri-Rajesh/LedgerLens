@@ -7,8 +7,8 @@ questions about customer accounts, and produces consolidated receivables reports
 
 | Capability | What it does |
 | --- | --- |
-| **1. Automated Outreach** | Scans the AR ledger for overdue balances and generates a personalized email reminder for each (drafted by Claude), then dispatches it through a guarded channel (dry-run by default). |
-| **2. Account Inquiry (NLP)** | Staff ask plain-English questions (e.g. *"payment history for customer #1021"*, *"which customers have outstanding usage overage charges?"*). Claude answers via **vetted, read-only tools** — never raw SQL. |
+| **1. Automated Outreach** | Scans the AR ledger for overdue balances and generates a personalized email reminder for each (drafted by the LLM), then dispatches it through a guarded channel (dry-run by default). |
+| **2. Account Inquiry (NLP)** | Staff ask plain-English questions (e.g. *"payment history for customer #1021"*, *"which customers have outstanding usage overage charges?"*). The LLM answers via **vetted, read-only tools** — never raw SQL. |
 | **3. Receivables Reporting** | Consolidated report of all customers with a balance due within the next 30 days → CSV + Markdown, with an optional LLM executive summary over pre-computed figures. |
 
 📄 **Read the full write-up:** [`docs/LedgerLens_Project_Report.pdf`](docs/LedgerLens_Project_Report.pdf)
@@ -27,16 +27,17 @@ python -m ledgerlens.cli demo
 ```
 
 The project runs **fully offline** with a deterministic mock, so the demo works with no API
-key. To use the live Claude model, set a key and re-run any command:
+key. To use the live LLM (Groq — free tier), set a key and re-run any command:
 
 ```bash
-export ANTHROPIC_API_KEY=sk-ant-...
+export GROQ_API_KEY=gsk_...
 python -m ledgerlens.cli demo
 ```
 
-> The model defaults to `claude-opus-4-8` via the Anthropic Messages API. Live email sending
-> stays **off** unless you set `LEDGERLENS_SEND_EMAIL=1` — reminders are written to
-> `data/outbox/` instead.
+> The provider is **Groq** (OpenAI-compatible), defaulting to `llama-3.3-70b-versatile` —
+> Groq's recommended tool-use model. Get a free key at https://console.groq.com/keys . Live
+> email sending stays **off** unless you set `LEDGERLENS_SEND_EMAIL=1` — reminders are written
+> to `data/outbox/` instead.
 
 ## Commands
 
@@ -65,9 +66,9 @@ ledgerlens/
   database.py    SQLite schema + deterministic synthetic data (seeded)
   ledger.py      the ONLY data-reading layer; balance math + collection queries
   tools.py       7 vetted read-only tools + JSON schemas for the LLM
-  llm.py         Anthropic wrapper: one-shot completion + manual tool-use loop
+  llm.py         Groq wrapper: one-shot completion + manual tool-use loop
   outreach.py    Capability 1 — overdue scan, draft, guarded dispatch
-  inquiry.py     Capability 2 — NL inquiry (Claude online; intent router offline)
+  inquiry.py     Capability 2 — NL inquiry (Groq online; intent router offline)
   reporting.py   Capability 3 — due-within-N-days report (CSV + Markdown)
   pii.py         PII masking + free-text redaction
   audit.py       append-only JSONL audit log
@@ -81,8 +82,9 @@ reports/         generated CSV + Markdown reports
 
 ## Key design decisions (see the report for full detail)
 
-- **LLM:** Claude `claude-opus-4-8` — chosen for reliable tool-use, steerability/safety, and
-  adaptive thinking across multi-step inquiries. Hidden behind a one-file provider seam.
+- **LLM:** **Groq** serving `llama-3.3-70b-versatile` (OpenAI-compatible API) — chosen for a
+  free tier, very fast inference, and solid tool-use/function-calling. Hidden behind a one-file
+  provider seam (`llm.py`), so the model/vendor swaps without touching the rest of the code.
 - **Orchestration:** a thin, code-owned tool-use loop (not a heavyweight framework) for
   determinism and auditability.
 - **Data access:** **tool-use, not text-to-SQL** — the model picks from typed, parameterized,

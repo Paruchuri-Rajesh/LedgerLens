@@ -23,7 +23,7 @@ from . import audit, config, database, inquiry, ledger, outreach, reporting
 
 def _mode_banner() -> str:
     return ("OFFLINE (deterministic mock — no API key)" if config.is_offline()
-            else f"ONLINE (Claude · {config.MODEL_ID})")
+            else f"ONLINE ({config.PROVIDER} · {config.MODEL_ID})")
 
 
 def cmd_init_db(args: argparse.Namespace) -> int:

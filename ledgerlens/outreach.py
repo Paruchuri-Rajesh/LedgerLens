@@ -6,7 +6,7 @@ written as ``.eml`` files to ``data/outbox/`` and recorded in the audit log.
 Real SMTP sending is gated behind ``LEDGERLENS_SEND_EMAIL=1`` so a demo can
 never email a real customer by accident.
 
-The email body is drafted by Claude when an API key is available; otherwise a
+The email body is drafted by the LLM (Groq) when an API key is available; otherwise a
 deterministic template is used so the pipeline still runs end-to-end offline.
 The LLM is given only the *minimum* data needed (first name, amounts, dates) —
 a least-privilege prompt.
@@ -43,7 +43,7 @@ def _charge_lines(customer_id: int) -> list[dict]:
 
 
 def draft_email_body(account: dict, charges: list[dict]) -> str:
-    """Return a personalized reminder body — via Claude, or a template offline."""
+    """Return a personalized reminder body — via the LLM, or a template offline."""
     first = account["first_name"]
     total = account["overdue_amount"]
     items = "\n".join(

@@ -1,25 +1,29 @@
-"""Thin wrapper around the Anthropic Claude API.
+"""Thin wrapper around the Groq API (OpenAI-compatible chat completions).
 
-Exposes two surfaces used by the rest of LedgerLens:
+Groq is used as the LLM provider: it is fast, has a free tier, and serves
+open models (default: ``llama-3.3-70b-versatile``, Groq's recommended tool-use
+model). Because the whole codebase only ever talks to the model through this
+one module, switching providers/models is a localized change.
+
+Exposes two surfaces:
 
   * ``complete_text(...)``  — a single request/response (used to draft reminder
                               emails and report narratives).
-  * ``run_agent(...)``      — a manual tool-use loop (used by the NLP inquiry
-                              agent) that lets Claude call our vetted read-only
-                              DB tools and reason over the results.
+  * ``run_agent(...)``      — a tool-use loop (used by the NLP inquiry agent)
+                              that lets the model call our vetted read-only DB
+                              tools and reason over the results.
 
-Both default to ``claude-opus-4-8`` with adaptive thinking and streaming
-(streaming protects against HTTP timeouts on longer generations). Callers are
-responsible for deciding whether to use this path or an offline fallback —
-check ``ledgerlens.config.is_offline()`` first.
+Callers decide whether to use this path or an offline fallback — check
+``ledgerlens.config.is_offline()`` first.
 """
 from __future__ import annotations
 
+import json
 from typing import Callable
 
 from . import config
 
-# The SDK is imported lazily so that `--offline` works even if `anthropic`
+# The SDK is imported lazily so that `--offline` works even if `groq`
 # is not installed in the environment.
 _client = None
 
@@ -27,30 +31,45 @@ _client = None
 def get_client():
     global _client
     if _client is None:
-        import anthropic
+        from groq import Groq
 
-        _client = anthropic.Anthropic(api_key=config.ANTHROPIC_API_KEY)
+        _client = Groq(api_key=config.GROQ_API_KEY)
     return _client
 
 
 def complete_text(system: str, user: str, *, max_tokens: int = 1500) -> str:
-    """One-shot completion. Returns the concatenated text blocks."""
+    """One-shot completion. Returns the assistant message text."""
     client = get_client()
-    parts: list[str] = []
-    # Stream so large generations never hit the request timeout; collect the
-    # final message at the end.
-    with client.messages.stream(
+    response = client.chat.completions.create(
         model=config.MODEL_ID,
         max_tokens=max_tokens,
-        thinking={"type": "adaptive"},
-        system=system,
-        messages=[{"role": "user", "content": user}],
-    ) as stream:
-        final = stream.get_final_message()
-    for block in final.content:
-        if block.type == "text":
-            parts.append(block.text)
-    return "".join(parts).strip()
+        temperature=0.4,
+        messages=[
+            {"role": "system", "content": system},
+            {"role": "user", "content": user},
+        ],
+    )
+    return (response.choices[0].message.content or "").strip()
+
+
+def _to_openai_tools(tools: list[dict]) -> list[dict]:
+    """Convert our neutral tool schemas to OpenAI/Groq function-tool format.
+
+    Our tools are defined as ``{"name", "description", "input_schema"}``; the
+    Groq/OpenAI API expects ``{"type": "function", "function": {...}}`` with the
+    JSON schema under ``parameters``.
+    """
+    out = []
+    for t in tools:
+        out.append({
+            "type": "function",
+            "function": {
+                "name": t["name"],
+                "description": t["description"],
+                "parameters": t.get("input_schema", {"type": "object", "properties": {}}),
+            },
+        })
+    return out
 
 
 def run_agent(
@@ -62,52 +81,66 @@ def run_agent(
     max_iterations: int = 8,
     max_tokens: int = 2000,
 ) -> tuple[str, list[dict]]:
-    """Run a manual agentic loop until Claude stops calling tools.
+    """Run a manual agentic loop until the model stops calling tools.
 
     Returns ``(final_text, tool_trace)`` where ``tool_trace`` is a list of
     ``{"tool": name, "input": {...}}`` entries — handy for the audit log and
     for showing staff *how* an answer was derived.
     """
-    import json
-
     client = get_client()
-    messages: list[dict] = [{"role": "user", "content": user}]
+    oai_tools = _to_openai_tools(tools)
+    messages: list[dict] = [
+        {"role": "system", "content": system},
+        {"role": "user", "content": user},
+    ]
     trace: list[dict] = []
 
     for _ in range(max_iterations):
-        response = client.messages.create(
+        response = client.chat.completions.create(
             model=config.MODEL_ID,
             max_tokens=max_tokens,
-            thinking={"type": "adaptive"},
-            system=system,
-            tools=tools,
+            temperature=0.2,
+            tools=oai_tools,
+            tool_choice="auto",
             messages=messages,
         )
+        msg = response.choices[0].message
 
-        if response.stop_reason != "tool_use":
-            text = next((b.text for b in response.content if b.type == "text"), "")
-            return text.strip(), trace
+        if not msg.tool_calls:
+            return (msg.content or "").strip(), trace
 
-        messages.append({"role": "assistant", "content": response.content})
-        results = []
-        for block in response.content:
-            if block.type != "tool_use":
-                continue
-            trace.append({"tool": block.name, "input": block.input})
+        # Echo the assistant's tool-call turn back into the conversation.
+        messages.append({
+            "role": "assistant",
+            "content": msg.content or "",
+            "tool_calls": [
+                {
+                    "id": tc.id,
+                    "type": "function",
+                    "function": {"name": tc.function.name, "arguments": tc.function.arguments},
+                }
+                for tc in msg.tool_calls
+            ],
+        })
+
+        for tc in msg.tool_calls:
+            name = tc.function.name
             try:
-                output = execute_tool(block.name, dict(block.input))
+                args = json.loads(tc.function.arguments or "{}")
+            except json.JSONDecodeError:
+                args = {}
+            trace.append({"tool": name, "input": args})
+            try:
+                output = execute_tool(name, dict(args))
                 content = json.dumps(output, default=str)
-                is_error = False
             except Exception as exc:  # surface tool errors back to the model
                 content = f"Tool error: {exc}"
-                is_error = True
-            results.append({
-                "type": "tool_result",
-                "tool_use_id": block.id,
+            messages.append({
+                "role": "tool",
+                "tool_call_id": tc.id,
+                "name": name,
                 "content": content,
-                "is_error": is_error,
             })
-        messages.append({"role": "user", "content": results})
 
     return ("I was unable to complete the request within the allowed number of "
             "steps. Please narrow the question."), trace

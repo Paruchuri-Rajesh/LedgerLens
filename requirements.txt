@@ -1,5 +1,5 @@
 # LedgerLens dependencies
-anthropic>=0.69         # Claude Messages API (tool use, streaming)
-python-dotenv>=1.0      # load a local .env for ANTHROPIC_API_KEY
+groq>=0.11              # Groq API (OpenAI-compatible chat + tool use)
+python-dotenv>=1.0      # load a local .env for GROQ_API_KEY
 reportlab>=4.0          # project report PDF generation
 matplotlib>=3.7         # architecture diagram rendering

@@ -9,7 +9,8 @@ security boundary for the NLP capability:
   * Inputs are validated (ints coerced, strings bounded) before they touch
     the database.
 
-``TOOL_SCHEMAS`` is the JSON the Anthropic API expects; ``execute_tool`` is the
+``TOOL_SCHEMAS`` is the neutral tool schema (converted to the provider's
+format in ``llm.py``); ``execute_tool`` is the
 dispatcher the agent loop calls. The two are kept in lockstep.
 """
 from __future__ import annotations
